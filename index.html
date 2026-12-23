@@ -136,7 +136,7 @@ textarea{width:100%;font:16px/1.4 ui-monospace,monospace;border-radius:12px;padd
 <label class="chk"><input type="checkbox" id="pmerge"> Объединить историю «Снеговика» и «Турбовика»</label>
 <p class="mut" id="mdesc"></p></div>
 <div><h2>Прошлые партии</h2>
-<p class="mut">Партия с 4 найденными золотыми сохраняется сюда сама.</p>
+<p class="mut">Партия попадает сюда и в статистику только после четвёртого золота. Пока она идёт, список игр в расчёте не меняется.</p>
 <details><summary>Открыть список (<span id="gn"></span>)</summary>
 <p class="mut">По строке на игру: 4 координаты «ряд+столбец», например 24 34 16 26.</p>
 <textarea id="gtxt" rows="9" aria-label="История игр"></textarea>
@@ -194,7 +194,8 @@ const DEF='23 24 45 54\n23 43 44 54\n26 36 45 46\n24 34 16 26\n32 24 54 46\n13 2
 const DEFT='25 32 36 41\n26 33 43 51\n42 43 51 54\n11 32 44 52\n11 45 46 51\n33 35 42 55\n41 44 54 56\n25 26 52 56\n32 51 52 54\n11 23 41 54\n13 23 43 51';
 let MODE='snow',MERGE=false,VIEW='play';
 const K=n=>MODE==='snow'?'gold-'+n:'gold-turbo-'+n;
-const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let LSOK=true;
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);LSOK=true}catch(e){LSOK=false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 const cost=()=>MODE==='snow'?1:10;
 const pl=(n,a,b,c)=>n+' '+(n%10===1&&n%100!==11?a:(n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?b:c));
 const plG=n=>pl(n,'игра','игры','игр');
@@ -202,11 +203,12 @@ const fmt=(x,d=1)=>x.toLocaleString('ru',{maximumFractionDigits:d,minimumFractio
 const nm=i=>`${Math.floor(i/C)+1}-${i%C+1}`;
 const code=i=>''+(Math.floor(i/C)+1)+(i%C+1);
 const key=g=>g.slice().sort((a,b)=>a-b).join(',');
-function parseG(t){return t.split(/[\n;]+/).map(l=>(l.match(/[1-5][1-6]/g)||[]).map(x=>(+x[0]-1)*C+(+x[1]-1))).filter(g=>g.length===4&&new Set(g).size===4)}
+// понимает «24 34 16 26» и «2-4 3-4 1-6 2-6»
+function parseG(t){return t.replace(/([1-5])[-–]([1-6])/g,'$1$2').split(/[\n;]+/).map(l=>(l.match(/[1-5][1-6]/g)||[]).map(x=>(+x[0]-1)*C+(+x[1]-1))).filter(g=>g.length===4&&new Set(g).size===4)}
 function otherText(){const v=ls.get(MODE==='snow'?'gold-turbo-games':'gold-games');return v!==null?v:(MODE==='snow'?DEFT:DEF)}
 
 /* ---------- модель ---------- */
-let games=[],other=[],pool=[],lay=new Map(),posw=new Float64Array(M),cnt=new Array(N).fill(0);
+let TXT='',games=[],other=[],pool=[],lay=new Map(),posw=new Float64Array(M),cnt=new Array(N).fill(0);
 let Wsel=0,Wauto=1,W=1,ALPHA=Infinity;
 function fitW(gs){
   if(gs.length<5)return 1;
@@ -231,6 +233,7 @@ function fitAlpha(gs,w){
     if(L>bl+1e-9){bl=L;ba=a}}
   return ba}
 function setGames(t,save=true){
+  TXT=t;
   games=parseG(t);other=MERGE?parseG(otherText()):[];pool=other.concat(games);
   cnt=new Array(N).fill(0);for(const g of pool)for(const i of g)cnt[i]++;
   lay=new Map();for(const g of pool){const m=g.reduce((a,i)=>a|(1<<i),0);lay.set(m,(lay.get(m)||0)+1)}
@@ -427,7 +430,7 @@ addEventListener('scroll',track,{passive:true});addEventListener('resize',track)
 function startCat(){set('look');settle(spots()[0]||perch);body();play(()=>quiet()?null:ACT.look())}
 
 /* ================= ПОЛЕ ================= */
-let lastSaved=null,log=[],timer=0;
+let log=[],timer=0;
 const NAMES=['','не золото, рамка обычная','не золото, рамка золотая','золото, рамка обычная','золото, рамка золотая'];
 const back=v=>`<span class="f bk${v>=3?' g':''}${v%2===0?' r':''}">${v>=3?'<svg viewBox="0 0 120 160"><use href="#cone"/></svg><small>Золото</small>':'<svg viewBox="0 0 24 24"><use href="#flake"/></svg><small>Пусто</small>'}</span>`;
 opts.innerHTML=[3,4,1,2].map(v=>`<button data-s="${v}">${back(v).replace(/<small>.*?<\/small>/,'')}<span>${v>=3?'Золото':'Не золото'},<br>рамка ${v%2?'обычная':'золотая'}</span></button>`).join('');
@@ -447,7 +450,7 @@ function draw(){
   stat.innerHTML=`<div class="glass"><b>${op}</b>открыто${T?`, ${op*10} попыток`:''}</div><div class="glass"><b>${play&&s.rem!=null?'≈'+fmt(s.rem):'–'}</b>ещё открыть${T&&play&&s.rem!=null?`, ≈${Math.round(s.rem*10)} попыток`:''}</div><div class="glass"><b>${play?Math.round(s.P[s.best]*100)+'%':'–'}</b>шанс золота в этом ходе</div>`;
   let m;
   if(!s.n)m='Такое сочетание невозможно при 4 золотых. Проверьте введённые результаты.';
-  else if(found>=4)m=lastSaved?`Все 4 золотые найдены за <b>${pl(op,'открытие','открытия','открытий')}</b>${T?` (${op*10} попыток)`:''}. ${lastSaved}`:'Все 4 золотые найдены!';
+  else if(found>=4)m=rec?`Все 4 золотые найдены за <b>${pl(rec.n,'открытие','открытия','открытий')}</b>${T?` (${rec.n*10} попыток)`:''}. ${rec.dup?'Эта игра уже последняя в истории, повторно не сохранена.':LSOK?'Партия сохранена в историю и результаты. Если исправить ячейку или отменить ход, запись обновится.':'Браузер не дал сохранить партию: запись пропадёт, когда вы закроете страницу.'}`:'Все 4 золотые найдены!';
   else{const mv=`<b>ряд ${Math.floor(s.best/C)+1}, столбец ${s.best%C+1}</b>`;
     if(s.rep!==null&&s.rp>=0.5&&!s.sure.length){const cs=[];for(let i=0;i<N;i++)if((s.rep>>>i)&1)cs.push(nm(i));m=`Похоже на расклад из истории: <b>${cs.join(', ')}</b> (вероятность ${Math.round(s.rp*100)}%). Следующий ход: ${mv}.`}
     else if(s.sure.length)m=`Золото точно в: <b>${s.sure.map(nm).join(', ')}</b>. Открывайте.`;
@@ -458,48 +461,77 @@ function draw(){
   msg.innerHTML=m;
   document.getElementById('log').innerHTML=log.length?log.map((i,k)=>`<li><span>${k+1}</span><b>${nm(i)}</b><div${st[i]>=3?' class="y"':''}>${NAMES[st[i]]}</div></li>`).reverse().join(''):'<li style="display:block;border:0"><span>Пока ни одной открытой ячейки.</span></li>';
   undo.disabled=!hist.length;undo.style.opacity=hist.length?1:.45;
-  ls.set(K('st'),JSON.stringify(st));ls.set(K('log'),JSON.stringify(log));ls.set(K('hist'),JSON.stringify(hist.slice(-40)));ls.set(K('saved'),lastSaved||'')}
+  ls.set(K('st'),JSON.stringify(st));ls.set(K('log'),JSON.stringify(log));ls.set(K('hist'),JSON.stringify(hist.slice(-40)));ls.set(K('rec'),JSON.stringify(rec))}
 function later(){flip();clearTimeout(timer);timer=setTimeout(draw,still.matches?0:560)}
-const snap=()=>({st:st.slice(),log:log.slice(),ls:lastSaved});
-function autosave(){
-  const g=[];st.forEach((v,i)=>{if(v>=3)g.push(i)});const op=st.filter(x=>x).length;
-  if(games.length&&key(games[games.length-1])===key(g)){lastSaved='Эта игра уже последняя в истории, повторно не сохранена.';return}
-  gtxt.value=(gtxt.value.trim()?gtxt.value.trim()+'\n':'')+g.map(code).join(' ');setGames(gtxt.value);nmG();
-  res.push({n:op,d:new Date().toLocaleDateString('ru')});ls.set(K('res'),JSON.stringify(res));
-  hist[hist.length-1].line=g.map(code).join(' ');
-  lastSaved='Партия сохранена в историю и результаты. «Отменить ход» отменит и сохранение.'}
+const snap=()=>({st:st.slice(),log:log.slice()});
+
+/* ---------- запись партии ----------
+   История, результаты и модель меняются только в sync(), когда партия завершена (найдены 4 золотые) или закрыта.
+   rec — запись текущей партии: у одной партии не больше одной строки в истории и одного результата. */
+let rec=null,PEND=null,gshown='';
+const fin=()=>st.filter(x=>x>=3).length===4&&feasible();
+const active=()=>st.some(x=>x)&&!fin();
+const goldLine=()=>st.map((v,i)=>v>=3?code(i):'').filter(Boolean).join(' ');
+const opens=()=>Math.max(...log.map((i,k)=>st[i]>=3?k+1:0)); // открытий до четвёртого золота включительно
+const lineKey=l=>{const g=parseG(l);return g.length===1?key(g[0]):''};
+const lastKey=t=>{const g=parseG(t);return g.length?key(g[g.length-1]):''};
+function addLine(t,l){return(t.trim()?t.trim()+'\n':'')+l}
+function cutLine(t,l){const L=t.trim().split(/[\n;]+/),k=lineKey(l);for(let i=L.length-1;i>=0;i--)if(lineKey(L[i])===k){L.splice(i,1);break}return L.join('\n')}
+function showTxt(t){gtxt.value=gshown=t}
+function applyPend(){if(PEND===null)return;const same=gtxt.value===PEND;setGames(PEND);PEND=null;ls.del(K('pend'));if(same)gshown=TXT;nmG();gwarn.textContent='Новый список применён: '+plG(games.length)+'.'}
+function sync(){
+  if(!active())applyPend();
+  const ok=fin(),line=ok?goldLine():'',n=ok?opens():0;
+  if(rec?ok&&rec.line===line&&rec.n===n:!ok)return;
+  // другая вкладка могла дописать свои партии: берём свежие данные
+  const t=ls.get(K('games'));if(t!==null)TXT=t;const q=rd('res',null);if(Array.isArray(q))res=q.filter(r=>r&&Number.isFinite(r.n));
+  let d=new Date().toLocaleDateString('ru'),text=TXT,draft=gtxt.value;const dirty=draft!==gshown;
+  if(rec&&!rec.dup){text=cutLine(text,rec.line);draft=cutLine(draft,rec.line);
+    for(let i=res.length-1;i>=0;i--)if(res[i].id===rec.id){d=res[i].d;res.splice(i,1);break}}
+  rec=null;
+  if(ok){const dup=lastKey(text)===lineKey(line);rec={line,n,dup,id:Date.now()+'-'+(Math.random()*1e6|0)};
+    if(!dup){text=addLine(text,line);draft=addLine(draft,line);res.push({n,d,id:rec.id})}}
+  setGames(text);ls.set(K('res'),JSON.stringify(res));
+  if(dirty)gtxt.value=draft;else showTxt(TXT);
+  nmG()}
+// партия, сохранённая прежней версией сайта: у неё нет rec
+function adopt(note){if(!rec&&fin()&&lastKey(TXT)===lineKey(goldLine()))rec={line:goldLine(),n:opens(),dup:/^Эта игра/.test(note||'')}}
 grid.addEventListener('click',e=>{const b=e.target.closest('.c');if(!b)return;cur=+b.dataset.i;dt.textContent=`Ряд ${Math.floor(cur/C)+1}, столбец ${cur%C+1}`;dlg.showModal()});
 dlg.addEventListener('click',e=>{if(e.target===dlg)return dlg.close();const b=e.target.closest('button');if(!b)return;dlg.close();if(!b.dataset.s)return;
   const v=+b.dataset.s;if(v===st[cur])return;const before=st.filter(x=>x>=3).length;
-  hist.push(snap());st[cur]=v;lastSaved=null;if(!v)log=log.filter(i=>i!==cur);else if(!log.includes(cur))log.push(cur);
-  const ok=feasible(),win=ok&&before<4&&st.filter(x=>x>=3).length===4;if(win)autosave();
+  hist.push(snap());st[cur]=v;if(!v)log=log.filter(i=>i!==cur);else if(!log.includes(cur))log.push(cur);
+  const ok=feasible(),win=ok&&before<4&&st.filter(x=>x>=3).length===4;sync();
   later();
   const q=els[cur].getBoundingClientRect(),x=q.left+q.width/2,y=q.top+q.height/2;
   if(!ok){grid.classList.remove('shake');void grid.offsetWidth;grid.classList.add('shake')}
   else if(v){burst(x,y,v>=3?46:20,v>=3?.8:v===2?.4:.08,v>=3?260:150,.18);if(win){sway('joy');fireworks();react('win',cur)}else if(v>=3){sway('sw');react('gold',cur)}else react('miss',cur)}});
-undo.onclick=()=>{if(!hist.length)return;const h=hist.pop();st=h.st;log=h.log;lastSaved=h.ls;
-  if(h.line){const L=gtxt.value.trim().split('\n');if(L[L.length-1].trim()===h.line){L.pop();gtxt.value=L.join('\n');setGames(gtxt.value);nmG();res.pop();ls.set(K('res'),JSON.stringify(res))}}later()};
-reset.onclick=()=>{if(!st.some(x=>x))return;hist.push(snap());st=new Array(N).fill(0);log=[];lastSaved=null;later()};
-puse.onchange=()=>{ls.set('gold-use',puse.checked?'1':'0');setGames(gtxt.value,false);draw()};
-pmerge.onchange=()=>{MERGE=pmerge.checked;ls.set('gold-merge',MERGE?'1':'0');setGames(gtxt.value,false);nmG();draw()};
-wsel.onchange=()=>{Wsel=+wsel.value;ls.set(K('wsel'),Wsel);setGames(gtxt.value,false);draw()};
+undo.onclick=()=>{if(!hist.length)return;const h=hist.pop();st=h.st;log=h.log;if('rec' in h)rec=h.rec;else adopt(h.ls);sync();later()};
+reset.onclick=()=>{if(!st.some(x=>x))return;hist.push({...snap(),rec});rec=null;st=new Array(N).fill(0);log=[];sync();later()};
+puse.onchange=()=>{ls.set('gold-use',puse.checked?'1':'0');setGames(TXT,false);draw()};
+pmerge.onchange=()=>{MERGE=pmerge.checked;ls.set('gold-merge',MERGE?'1':'0');setGames(TXT,false);nmG();draw()};
+wsel.onchange=()=>{Wsel=+wsel.value;ls.set(K('wsel'),Wsel);setGames(TXT,false);draw()};
 const nmG=()=>{gn.textContent=plG(games.length)+(MERGE?' + '+plG(other.length)+' из «'+(MODE==='snow'?'Турбовика':'Снеговика')+'»':'')};
-gapply.onclick=()=>{setGames(gtxt.value);nmG();draw();const d=[];for(let i=1;i<games.length;i++)if(key(games[i])===key(games[i-1]))d.push(i+1);
-  const ok=new Set(parseG(otherText()).map(key)),x=[];games.forEach((g,i)=>{if(ok.has(key(g)))x.push(i+1)});
-  let w='';if(d.length)w+='Строки '+d.join(', ')+' повторяют предыдущую игру: похоже на двойной ввод. ';
-  if(x.length)w+='Строки '+x.join(', ')+' совпадают с играми из другого режима: похоже, скопированы не туда. ';
-  gwarn.textContent=w?w+'Удалите лишние строки.':'Применено: '+plG(games.length)+'.'};
+const WAIT='Партия ещё идёт. Новый список применится после четвёртого золота или кнопки «Новое поле».';
+gapply.onclick=()=>{const t=gtxt.value,rows=[],bad=[];
+  t.split('\n').forEach((l,i)=>l.split(';').forEach(p=>{if(!p.trim())return;const g=parseG(p);g.length?rows.push([key(g[0]),i+1]):bad.push(i+1)}));
+  gshown=t;if(active()){PEND=t;ls.set(K('pend'),t)}else{setGames(t);draw()}nmG();
+  const d=rows.filter((x,i)=>i&&x[0]===rows[i-1][0]).map(x=>x[1]),ok=new Set(parseG(otherText()).map(key)),x=rows.filter(q=>ok.has(q[0])).map(q=>q[1]);
+  let w=PEND!==null?WAIT:'Применено: '+plG(games.length)+'.';
+  if(bad.length)w+=' Не распознаны и не учтены строки: '+[...new Set(bad)].join(', ')+'. Нужны 4 разные координаты.';
+  if(d.length)w+=' Повторяют предыдущую игру строки: '+d.join(', ')+'. Похоже на двойной ввод.';
+  if(x.length)w+=' Совпадают с играми другого режима строки: '+x.join(', ')+'. Похоже, скопированы не туда.';
+  gwarn.textContent=w};
 gcopy.onclick=async()=>{try{await navigator.clipboard.writeText(gtxt.value);gcopy.textContent='Скопировано'}catch(e){gtxt.select();gcopy.textContent='Выделено, скопируйте'}setTimeout(()=>gcopy.textContent='Скопировать',2000)};
-gdef.onclick=()=>{gtxt.value=MODE==='snow'?DEF:DEFT;gapply.onclick()};
+gdef.onclick=()=>{gtxt.value=MODE==='snow'?DEF:DEFT;gwarn.textContent='Встроенный список вставлен в поле, ваш пока не тронут. Чтобы заменить его, нажмите «Применить».'};
 
 /* ---------- статистика ---------- */
 function pairsP(n,obs){let d=[1];const pk=khist.map(v=>v/M);
   for(let t=0;t<n;t++){const e=new Array(d.length+4).fill(0);d.forEach((v,i)=>pk.forEach((q,k)=>{e[i+k]+=v*q}));d=e}
   let p=0;for(let i=obs;i<d.length;i++)p+=d[i];return Math.min(1,p)}
 function cellsP(gs){const n=gs.length,e=4*n/N;const c=new Array(N).fill(0);for(const g of gs)for(const i of g)c[i]++;
-  const X=c.reduce((a,v)=>a+(v-e)**2/e,0);let hit=0;const S=2000;
-  for(let s=0;s<S;s++){const cc=new Array(N).fill(0);for(let t=0;t<n;t++){const x=(Math.random()*M)|0,o=x*4;cc[cells[o]]++;cc[cells[o+1]]++;cc[cells[o+2]]++;cc[cells[o+3]]++}
-    if(cc.reduce((a,v)=>a+(v-e)**2/e,0)>=X)hit++}
+  const X=c.reduce((a,v)=>a+(v-e)**2/e,0);let hit=0;const S=10000,rnd=rng(n);
+  for(let s=0;s<S;s++){const cc=new Array(N).fill(0);for(let t=0;t<n;t++){const x=(rnd()*M)|0,o=x*4;cc[cells[o]]++;cc[cells[o+1]]++;cc[cells[o+2]]++;cc[cells[o+3]]++}
+    if(cc.reduce((a,v)=>a+(v-e)**2/e,0)>=X-1e-9)hit++}
   return{p:hit/S,c,e}}
 const pTxt=p=>p<0.01?'очень вряд ли случайность':p<0.05?'скорее всего не случайность':p<0.2?'может быть случайностью':'похоже на случайность';
 function stats(){
@@ -514,7 +546,7 @@ function stats(){
   const top=cp.c.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]).slice(0,3).filter(x=>x[0]>0);
   cards.innerHTML=[
     `<div class="card"><div class="mut">Соседние пары золота</div><div class="big">${ko} <span class="mut" style="font-size:16px;font-weight:400">при ожидаемых ≈${fmt(ke)}</span></div><p class="mut">${n?pTxt(pp)+` (p ≈ ${fmt(pp,2)})`:'нет данных'}</p></div>`,
-    `<div class="card"><div class="mut">Частые ячейки</div><div class="big">${top.length?top.map(x=>nm(x[1])).join(', '):'—'}</div><p class="mut">${n?'Перекос по полю: '+pTxt(cp.p)+` (p ≈ ${fmt(cp.p,2)})`:'нет данных'}</p></div>`,
+    `<div class="card"><div class="mut">Частые ячейки</div><div class="big">${top.length?top.map(x=>`${nm(x[1])} <span class="mut" style="font-size:16px;font-weight:400">×${x[0]}</span>`).join(', '):'—'}</div><p class="mut">${n?'Перекос по полю: '+pTxt(cp.p)+` (p ≈ ${fmt(cp.p,2)})`:'нет данных'}</p></div>`,
     `<div class="card"><div class="mut">Модель сейчас</div><div class="big">×${fmt(W,2).replace(/,?0+$/,'')}</div><p class="mut">соседство${Wsel?' (вручную)':' (авто)'}; частые ячейки ${puse.checked?alphaTxt(ALPHA):'выключены'}${MERGE?'; история режимов объединена':''}</p></div>`].join('');
   if(!res.length){document.getElementById('res').innerHTML='<p class="mut">Пока пусто. Отмечайте в поле все открытые ячейки — когда найдено 4 золотых, партия сохраняется сама, и её результат появится здесь.</p>';return}
   const v=res.map(r=>r.n),avg=v.reduce((a,b)=>a+b,0)/v.length,c=cost();
@@ -534,10 +566,11 @@ const rd=(k,d)=>{try{return JSON.parse(ls.get(K(k)))??d}catch(e){return d}};
 const okSt=v=>Array.isArray(v)&&v.length===N;
 function loadMode(m){MODE=m;let v=rd('st');st=okSt(v)?v.map(x=>x>=0&&x<=4?x|0:0):new Array(N).fill(0);
   v=rd('log',[]);log=(Array.isArray(v)?v:[]).filter(i=>st[i]);st.forEach((x,i)=>{if(x&&!log.includes(i))log.push(i)});
-  v=rd('hist',[]);hist=(Array.isArray(v)?v:[]).filter(h=>h&&okSt(h.st)&&Array.isArray(h.log));lastSaved=ls.get(K('saved'))||null;
+  v=rd('hist',[]);hist=(Array.isArray(v)?v:[]).filter(h=>h&&okSt(h.st)&&Array.isArray(h.log));
   v=rd('res',[]);res=Array.isArray(v)?v.filter(r=>r&&Number.isFinite(r.n)):[];
   const w=+ls.get(K('wsel'));Wsel=[0,1,1.5,2.3].includes(w)?w:0;wsel.value=String(Wsel);
-  const x=ls.get(K('games'));gtxt.value=x!==null?x:(m==='snow'?DEF:DEFT);setGames(gtxt.value,false);nmG();gwarn.textContent='';
+  const x=ls.get(K('games'));setGames(x!==null?x:(m==='snow'?DEF:DEFT),false);PEND=ls.get(K('pend'));showTxt(PEND??TXT);gwarn.textContent=PEND!==null?WAIT:'';
+  v=rd('rec');rec=v&&typeof v.line==='string'?v:null;if(ls.get(K('rec'))===null)adopt(ls.get(K('saved')));sync();nmG();
   mSnow.setAttribute('aria-pressed',m==='snow');mTurbo.setAttribute('aria-pressed',m==='turbo');
   gdef.textContent='Вернуть встроенные '+plG(parseG(m==='snow'?DEF:DEFT).length);
   mnote.textContent=m==='snow'?'На поле спрятаны 4 золотые ячейки. Одна ячейка стоит 1 попытку.':'На поле спрятаны 4 золотые ячейки. Одна ячейка стоит 10 попыток.';
