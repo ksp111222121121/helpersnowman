@@ -53,6 +53,10 @@ header>.tabs{gap:8px 26px}
 #note{margin:0 0 6px;font-size:15px;line-height:1.4;max-width:30em;color:#d5e4f7}#note b{color:#ffdf8a;font-weight:500}
 @media(min-width:900px){#note{max-width:min(30em,calc(100% - 250px))}header>.tabs{max-width:calc(100% - 240px)}}
 .tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs button[aria-pressed=true]{background:#e0f2fe;color:#0b1a30;border-color:#e0f2fe;font-weight:500}
+#howb{min-height:0;padding:0;border:0;border-radius:4px;background:none;color:#9fd4ff;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+#how{width:min(94vw,680px)}#howl{display:grid;gap:14px;margin:14px 0 6px}@media(min-width:620px){#howl{grid-template-columns:1fr 1fr}}
+#howl section{display:grid;grid-template-columns:108px minmax(0,1fr);gap:4px 14px;align-content:start}#howl h3{margin:0;font-size:16px;line-height:1.25}#howl p{margin:0;font-size:15px;line-height:1.4}
+.mb{grid-row:span 2;display:grid;grid-template-columns:repeat(3,34px);gap:3px;align-content:start}.mb i{height:34px;border-radius:7px;display:grid;place-items:center;font:700 13px Rubik,sans-serif;background:#23395c;color:#fff}.mb .n{background:#16243f}.mb .o{background:#4b6186}.mb .w{border:3px solid var(--gold)}.mb .g{background:#0f8560}.mb svg{width:18px;height:24px;--cf:#f0a21a;--cs:#7c3f06;--ct:#fff0bd}
 #stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}
 #stat div{padding:10px 14px;font-size:14px;color:var(--mut);line-height:1.25}#stat b{display:block;color:var(--ink);font:800 clamp(24px,5vw,32px)/1.1 Podkova,serif;white-space:nowrap}
 @media(max-width:600px){header{column-gap:12px}.tabs button{padding:0 11px}header>.tabs,#note{grid-column:1/-1;margin-top:8px}#mascot{grid-row:auto}#stat div{padding:10px;font-size:13px}}
@@ -60,7 +64,7 @@ header>.tabs{gap:8px 26px}
 <header>
 <button id="mascot" aria-label="Шишка: качнуть"></button>
 <div class="ht"><h1>Поиск золота</h1><p class="mut" id="mnote"></p></div>
-<p id="note"><b>Помощник не гарантирует, что золото выпадет.</b> Он считает вероятности и подсказывает ход. Думать надо своей головой.</p>
+<p id="note"><b>Помощник не гарантирует, что золото выпадет.</b> Он считает вероятности и подсказывает ход. Думать надо своей головой. <button id="howb">Как играть?</button></p>
 <div class="tabs"><div class="tabs" role="group" aria-label="Режим"><button id="mSnow" aria-pressed="true">Снеговик</button><button id="mTurbo" aria-pressed="false">Турбовик ×10</button></div><div class="tabs" role="group" aria-label="Вкладка"><button id="vPlay" aria-pressed="true">Поле</button><button id="vStats" aria-pressed="false">Статистика</button></div></div>
 <button id="calm" aria-pressed="true" aria-label="Фоновые анимации" title="Снег и фоновые анимации"><svg viewBox="0 0 24 24"><use href="#flake"/></svg></button>
 </header>
@@ -204,6 +208,7 @@ dialog>button{width:100%;margin-top:8px}
 </style>
 <img id="peek" alt="" aria-hidden="true">
 <div id="vraid"></div>
+<dialog id="how" aria-labelledby="howh"><h2 id="howh" tabindex="-1" autofocus style="outline:0">Как играть</h2><p>На поле 30 ячеек, в четырёх из них золото. Открываете ячейку в игре, отмечаете здесь, что выпало, и сайт советует следующую. Цель — найти все четыре за меньшее число открытий.</p><div id="howl"></div><button id="howx" class="go">Понятно</button></dialog>
 <dialog id="dlg" aria-labelledby="dt"><h2 id="dt"></h2><div class="opts" id="opts"></div><button data-s="0">Ячейка не открыта</button><button data-x>Закрыть</button></dialog>
 <dialog id="cdlg"><h2>Удалить все результаты этого режима?</h2><p class="mut">Список прошлых партий останется.</p><button id="cyes">Удалить</button><button id="cno">Отмена</button></dialog>
 
@@ -490,6 +495,18 @@ let scT=0;const track=()=>{if(rest){P=rest();put();fit()}clearTimeout(scT);scT=s
 addEventListener('scroll',track,{passive:true});addEventListener('resize',track);
 function startCat(){set('look');settle(spots()[0]||perch);body();play(()=>quiet()?null:ACT.look())}
 
+/* ================= КАК ИГРАТЬ =================
+   Проценты посчитаны перебором всех раскладов для поля, где открыто только то, что на картинке.
+   o — открыта, w — золотая рамка, g — золото, n — закрыта и ничего не известно; число — шанс золота */
+const HOW=[
+ ['Золотая рамка: золото рядом','Оно сверху, снизу, слева или справа. В каждой из этих ячеек шанс 30%. Диагональ не считается.',['n','30%','n','30%','ow','30%','n','30%','n']],
+ ['Обычная рамка: рядом пусто','Серая и красная рамка значат одно: во всех соседях золота нет. Их можно не открывать.',['n','0%','n','0%','o','0%','n','0%','n']],
+ ['Две рамки ещё не гарантия','Кажется, что золото точно между ними, но шанс 56%: у каждой рамки может быть своё золото.',['n','n','n','ow','56%','ow','n','n','n']],
+ ['Исключайте лишнее','Обычные рамки слева вычеркнули три соседа из четырёх. Остался один, там золото точно.',['o','0%','n','0%','ow','100%','o','0%','n']],
+ ['Золото с золотой рамкой','Рядом есть ещё одно золото. Рамка говорит только о соседях, а не о самой ячейке.',['n','28%','n','28%','gw','28%','n','28%','n']],
+ ['Ход с шансом 0%','Иногда сайт советует ячейку, где золота точно нет. Её рамка проверит сразу нескольких соседей, и партия выйдет короче.',['n','?','n','?','0%','?','n','?','n']]];
+howl.innerHTML=HOW.map(([h,t,b])=>`<section><div class="mb" aria-hidden="true">${b.map(c=>/^[owgn]+$/.test(c)?`<i class="${[...c].join(' ')}">${c[0]==='g'?'<svg viewBox="0 0 120 160"><use href="#cone"/></svg>':''}</i>`:`<i>${c}</i>`).join('')}</div><h3>${h}</h3><p>${t}</p></section>`).join('');
+howb.onclick=()=>how.showModal();howx.onclick=()=>how.close();how.onclick=e=>{if(e.target===how)how.close()};
 /* ================= ВИНКИ =================
    Маленькая злодейка: сидит над списком ходов, подтрунивает и иногда устраивает вылазки туда, где свободно.
    На расчёт и данные не влияет. Реплики — обычный текст, новые можно просто дописать в список. */
