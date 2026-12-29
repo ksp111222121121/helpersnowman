@@ -243,6 +243,7 @@ for(let x=0;x<M;x++){const g=all[x];let s=0,q=0;for(let i=0;i<N;i++)if((g>>>i)&1
 const khist=[0,0,0,0,0];for(let x=0;x<M;x++)khist[kadj[x]]++;
 const meanK=khist.reduce((a,v,k)=>a+v*k,0)/M;
 const ob=(g,i)=>((g>>>i)&1)*2+((g&nb[i])?1:0);
+const NEAR=.05; // если партия длиннее меньше чем на столько открытий, советуем самое вероятное золото
 const KTOP=12; // сколько лучших ходов просчитывать до конца
 const DEF='23 24 45 54\n23 43 44 54\n26 36 45 46\n24 34 16 26\n32 24 54 46\n13 24 45 36\n41 54 45 36\n32 52 33 16\n41 32 42 55\n11 22 14 41\n11 41 51 45\n32 42 53 46\n41 22 35 33\n35 45 46 56\n31 33 36 43\n21 26 33 55\n11 26 33 44\n13 42 43 56\n14 21 26 35\n32 36 51 52\n15 41 45 51\n41 54 55 56\n31 32 51 54\n36 44 45 52\n12 15 36 46\n14 22 25 46';
 const DEFT='25 32 36 41\n26 33 43 51\n42 43 51 54\n11 32 44 52\n11 45 46 51\n33 35 42 55\n41 44 54 56\n25 26 52 56\n32 51 52 54\n11 23 41 54\n13 23 43 51';
@@ -353,8 +354,8 @@ function solve(){
     for(let i=0;i<N;i++)if(P[i]>1e-12){cs.push(i);ws.push(P[i])}
     if(cs.length<=20){const r=exact1(cs,ws,op,gm,top);best=r.a;rem=r.v;seen[top]=r.alt;exact=true}}
   if(!exact&&found<4){let bv=1e9;for(const i of sure.length?[best]:sc.slice(0,KTOP).map(o=>o.i)){const v=seen[i]=cost4(0,n,op,found,i,0);if(v<bv-1e-12){bv=v;best=i}}rem=bv}
-  // самый вероятный ход показываем отдельно, если совет заметно уступает ему в шансе
-  if(found<4&&!sure.length&&top!==best&&P[top]-P[best]>=.05)alt={i:top,rem:seen[top]??cost4(0,n,op,found,top,0)};
+  // самая вероятная ячейка заметно опережает совет: при почти равной длине партии советуем её, иначе показываем оба хода
+  if(found<4&&!sure.length&&top!==best&&P[top]-P[best]>=.05){const v=seen[top]??cost4(0,n,op,found,top,0);if(v-rem<NEAR){best=top;rem=v}else alt={i:top,rem:v}}
   const s={n,P,best,sure,rem,exact,L,Wt,alt};if(!op)empty={m:MIX,s};return s}
 
 /* ================= ГРАФИКА ================= */
@@ -596,8 +597,8 @@ function why(s,op){const b=s.best,p=s.P[b],q=[0,0,0,0];for(let y=0;y<s.n;y++)q[o
   let mx=-1,mi=b;s.P.forEach((v,i)=>{if(!st[i]&&v>mx){mx=v;mi=i}});
   const info=cutP>0?` В среднем результат отсечёт ${cutP}% вариантов.`:'';
   if(p>=mx-.005)return['au',near.length&&!known.length?'За золотом и информацией':'За золотом',`${op?'Шанс здесь самый высокий на поле.':'Поле ещё пустое, поэтому берём самый высокий шанс.'} ${fr}${info}`];
-  if(p>=mx*.8)return['au','За золотом и информацией',`Шанс почти самый высокий${s.alt?'':` (в ${nm(mi)} ${Math.round(mx*100)}%)`}, а ${s.alt&&s.alt.rem-s.rem<.05?'сведений о поле больше.':'партия с этим ходом в среднем короче.'} ${fr}${info}`];
-  return['','Больше для информации',`${s.alt?(s.alt.rem-s.rem<.05?'Шанс здесь ниже, зато больше сведений о поле.':'Шанс здесь ниже, зато партия в среднем короче.'):`Самый высокий шанс не здесь, а в ${nm(mi)} (${Math.round(mx*100)}%), но с этим ходом партия в среднем короче.`} ${fr}${info}`]}
+  if(p>=mx*.8)return['au','За золотом и информацией',`Шанс почти самый высокий${s.alt?'':` (в ${nm(mi)} ${Math.round(mx*100)}%)`}, а партия с этим ходом в среднем короче. ${fr}${info}`];
+  return['','Больше для информации',`${s.alt?'Шанс здесь ниже, зато партия в среднем короче.':`Самый высокий шанс не здесь, а в ${nm(mi)} (${Math.round(mx*100)}%), но с этим ходом партия в среднем короче.`} ${fr}${info}`]}
 // откуда взялся процент ячейки i: простой подсчёт вариантов и поправка модели
 function whence(s,i){let c=0;for(let y=0;y<s.n;y++)c+=(s.L[y]>>>i)&1;const t=x=>x.toLocaleString('ru'),pr=Math.round(c/s.n*100),p=Math.round(s.P[i]*100);
   const h=`${s.n===M?'На пустом поле 4 золотых могут лежать':'С вашими отметками 4 золотых могут лежать'} ${t(s.n)} ${s.n%10===1&&s.n%100!==11?'способом':'способами'}. `;
@@ -606,7 +607,7 @@ function whence(s,i){let c=0;for(let y=0;y<s.n;y++)c+=(s.L[y]>>>i)&1;const t=x=>
   const on=puse.checked||Wsel!==1,by=puse.checked?'прошлые партии':'соседство золота';
   return h+`Золото в ${nm(i)} есть в ${t(c)} из них, это ${pr}%. `+(on?pr===p?`Поправка на ${by} этот шанс почти не меняет.`:`С поправкой на ${by} выходит ${p}%.`:'Прошлые партии и соседство не учитываются.')}
 function twoWays(s){const a=s.alt;if(!a)return'';const d=a.rem-s.rem,T=MODE==='turbo',card=(h,i,v)=>`<div><span>${h}</span><strong>${nm(i)}</strong>шанс ${Math.round(s.P[i]*100)}%<span>ещё ≈${fmt(v)} откр.</span></div>`;
-  return`<div class="two">${card(d<.05?'Разведка':'Короче партия',s.best,s.rem)}${card('Золото сейчас',a.i,a.rem)}</div><p>${d<.05?'По длине партии разницы почти нет, выбирайте любой.':`Со вторым ходом партия в среднем дольше на ${T?pl(Math.max(1,Math.round(d*10)),'попытку','попытки','попыток'):fmt(d)+' открытия'}.`}</p>`}
+  return`<div class="two">${card('Короче партия',s.best,s.rem)}${card('Золото сейчас',a.i,a.rem)}</div><p>Со вторым ходом партия в среднем дольше на ${T?pl(Math.max(1,Math.round(d*10)),'попытку','попытки','попыток'):fmt(d)+' открытия'}.</p>`}
 // вес раскладов, подходящих под отметки a
 function fitWeight(a){let t=0;for(let x=0;x<M;x++){let ok=true;for(let i=0;i<N;i++)if(a[i]&&ob(all[x],i)!==a[i]-1){ok=false;break}if(ok)t+=PW[x]}return t}
 // какие исправления одной ячейки убирают противоречие; сначала те, где неверна только одна деталь
