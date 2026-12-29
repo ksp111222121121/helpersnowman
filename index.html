@@ -2,6 +2,12 @@
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Помощник: поиск золота</title>
 <meta name="claude:search" content="Помощник для мини-игры с открытием ячеек: поле 5×6, на котором спрятаны 4 золотые ячейки. Игрок отмечает, что открыл и какая была рамка, а страница считает вероятности и подсвечивает лучший ход. Есть режимы «Снеговик» и «Турбовик ×10», история партий и статистика. Вверху висит объёмная шишка с бантом, её можно крутить. По полю гуляет чёрно-белый кот и показывает лучший ход, а полосатая кошка Винки шутливо подтрунивает над игроком. Зимняя ночь, снегопад и новогодняя шишка.">
+<meta name="description" content="Отмечайте открытые ячейки, а сайт посчитает шансы и подскажет следующий ход. Бесплатно, без регистрации, с двумя котами.">
+<meta property="og:type" content="website"><meta property="og:locale" content="ru_RU"><meta property="og:url" content="https://helpersnowman.vercel.app/">
+<meta property="og:title" content="Поиск золота: помощник для «Снеговика» в STALZONE"><meta property="og:description" content="Отмечайте открытые ячейки, а сайт посчитает шансы и подскажет следующий ход. Бесплатно, без регистрации, с двумя котами.">
+<meta property="og:image" content="https://helpersnowman.vercel.app/og.jpg"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Чёрно-белый кот в новогоднем колпаке, кошка Винки и поле с шансами золота">
+<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#fbbf24">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312294a'/%3E%3Cpath d='M16 5c6 3 8 8 7 13-1 5-4 8-7 9-3-1-6-4-7-9-1-5 1-10 7-13z' fill='%23fbbf24'/%3E%3Cpath d='M9 14l7 4 7-4M10 20l6 4 6-4M11 9l5 3 5-3' fill='none' stroke='%237c3f06' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Podkova:wght@600;800&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* Морозная зимняя ночь: одна тёмная палитра в обеих темах */
@@ -127,6 +133,10 @@ header>.tabs{gap:8px 26px}
 #wire g.hit{animation:ding 1.1s ease-in-out;transform-box:fill-box;transform-origin:50% 0}
 #msg{line-height:1.45}#msg b{color:#ffdf8a}#msg p{margin:0}#msg p+p,#msg .fix{margin-top:10px}
 .tag{display:inline-block;padding:1px 10px;margin-right:6px;border-radius:99px;background:#e0f2fe;color:#0b1a30;font-weight:500;font-size:14px}.tag.au{background:var(--gold);color:#2b1a00}.tag.er{background:#ff9d9d;color:#3a0610}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.two>div{padding:9px 12px;border-radius:14px;border:2px solid var(--gold);background:rgb(251 191 36/.1);line-height:1.35}.two>div+div{border-style:dashed;background:none}
+.two span{display:block;font-size:14px;color:var(--mut)}.two strong{display:block;font-size:21px;font-weight:700;color:#ffdf8a}
+#msg .two+p{margin-top:9px}#msg details{margin-top:6px}#msg details+p{margin-top:4px}#msg summary{color:#9fd4ff}#msg p.how{margin:0 0 4px}#dwhy{margin:-4px 0 14px}
+.c.alt .fr{border:2px dashed var(--gold)}
 .fix{display:grid;gap:8px}.fix button{text-align:left;padding:8px 14px;line-height:1.3}
 #tip.err{border-color:#ff8080;background:#3a1424}
 .c.bad .bk{outline:3px solid #ff8080;outline-offset:-3px}
@@ -217,7 +227,7 @@ dialog>button{width:100%;margin-top:8px}
 </script>
 <div id="vraid"></div>
 <dialog id="how" aria-labelledby="howh"><h2 id="howh" tabindex="-1" autofocus style="outline:0">Как играть</h2><p>На поле 30 ячеек, в четырёх из них золото. Открываете ячейку в игре, отмечаете здесь, что выпало, и сайт советует следующую. Цель — найти все четыре за меньшее число открытий.</p><div id="howl"></div><button id="howx" class="go">Понятно</button></dialog>
-<dialog id="dlg" aria-labelledby="dt"><h2 id="dt"></h2><div class="opts" id="opts"></div><button data-s="0">Ячейка не открыта</button><button data-x>Закрыть</button></dialog>
+<dialog id="dlg" aria-labelledby="dt"><h2 id="dt"></h2><p class="mut" id="dwhy"></p><div class="opts" id="opts"></div><button data-s="0">Ячейка не открыта</button><button data-x>Закрыть</button></dialog>
 <dialog id="cdlg"><h2>Удалить все результаты этого режима?</h2><p class="mut">Список прошлых партий останется.</p><button id="cyes">Удалить</button><button id="cno">Отмена</button></dialog>
 
 <script>
@@ -314,20 +324,20 @@ function cost4(s,n,op,f,i,d){ // сумма (вес × открытий)
     const t=e+n;BI.copyWithin(t,at[j],at[j]+m);BW.copyWithin(t,at[j],at[j]+m);const o2=op|b;r+=cost4(t,m,o2,g,quick(t,m,o2,d+1),d+1)}
   return r}
 // точный расчёт, когда осталось найти одно золото
-function exact1(cs,ws,op,goldMask){
+function exact1(cs,ws,op,goldMask,alt=-1){
   const k=cs.length,memo=new Map();
   const acts=[];for(let a=0;a<N;a++){if((op>>>a)&1)continue;const kn=(nb[a]&goldMask)!==0;acts.push({a,kn,ia:cs.indexOf(a)})}
-  function V(S){if(memo.has(S))return memo.get(S);let tot=0,cntS=0,only=-1;for(let j=0;j<k;j++)if((S>>j)&1){tot+=ws[j];cntS++;only=j}
+  function V(S,F=-1){if(F<0&&memo.has(S))return memo.get(S);let tot=0,cntS=0,only=-1;for(let j=0;j<k;j++)if((S>>j)&1){tot+=ws[j];cntS++;only=j}
     if(cntS===1){const r={v:1,a:cs[only]};memo.set(S,r);return r}
     let bv=1e9,ba=-1,bp=-1;
-    for(const {a,kn,ia} of acts){let S1=0,S2=0,pf=0;
+    for(const {a,kn,ia} of acts){if(F>=0&&a!==F)continue;let S1=0,S2=0,pf=0;
       for(let j=0;j<k;j++){if(!((S>>j)&1))continue;if(j===ia){pf=ws[j];continue}if(kn||((nb[a]>>>cs[j])&1))S1|=1<<j;else S2|=1<<j}
       if(!pf&&(S1===S||S2===S))continue;
       let v=1;if(S1){let w=0;for(let j=0;j<k;j++)if((S1>>j)&1)w+=ws[j];v+=w/tot*V(S1).v}
       if(S2){let w=0;for(let j=0;j<k;j++)if((S2>>j)&1)w+=ws[j];v+=w/tot*V(S2).v}
       const p=pf/tot;if(v<bv-1e-9||(Math.abs(v-bv)<=1e-9&&p>bp)){bv=v;ba=a;bp=p}}
-    const r={v:bv,a:ba};memo.set(S,r);return r}
-  return V((1<<k)-1)}
+    const r={v:bv,a:ba};if(F<0)memo.set(S,r);return r}
+  const full=(1<<k)-1;return alt<0?V(full):{...V(full),alt:V(full,alt).v}}
 let empty=null; // ответ для пустого поля меняется только вместе с моделью
 function solve(){
   if(empty&&empty.m===MIX&&!st.some(x=>x))return empty.s;
@@ -338,12 +348,14 @@ function solve(){
   const L=new Int32Array(n),Wt=new Float64Array(n);for(let y=0;y<n;y++){L[y]=all[BI[y]];Wt[y]=BW[y]/=T}
   const k=new Float64Array(N*4),tot=tally(0,n,op,k),sc=[],sure=[];
   for(let i=0;i<N;i++){if((op>>>i)&1)continue;P[i]=Math.max(0,(k[i*4+2]+k[i*4+3])/tot);if(P[i]>1-1e-9)sure.push(i);sc.push({i,s:rate(k,i,tot)})}
-  sc.sort((a,b)=>b.s-a.s);let best=sure.length?sure[0]:sc.length?sc[0].i:-1,rem=null,exact=false;
+  sc.sort((a,b)=>b.s-a.s);let best=sure.length?sure[0]:sc.length?sc[0].i:-1,rem=null,exact=false,top=-1,alt=null;const seen={};for(let i=0;i<N;i++)if(!((op>>>i)&1)&&(top<0||P[i]>P[top]))top=i;
   if(found===3&&!sure.length){const gm=st.reduce((a,v,i)=>v>=3?a|(1<<i):a,0),cs=[],ws=[];
     for(let i=0;i<N;i++)if(P[i]>1e-12){cs.push(i);ws.push(P[i])}
-    if(cs.length<=20){const r=exact1(cs,ws,op,gm);best=r.a;rem=r.v;exact=true}}
-  if(!exact&&found<4){let bv=1e9;for(const i of sure.length?[best]:sc.slice(0,KTOP).map(o=>o.i)){const v=cost4(0,n,op,found,i,0);if(v<bv-1e-12){bv=v;best=i}}rem=bv}
-  const s={n,P,best,sure,rem,exact,L,Wt};if(!op)empty={m:MIX,s};return s}
+    if(cs.length<=20){const r=exact1(cs,ws,op,gm,top);best=r.a;rem=r.v;seen[top]=r.alt;exact=true}}
+  if(!exact&&found<4){let bv=1e9;for(const i of sure.length?[best]:sc.slice(0,KTOP).map(o=>o.i)){const v=seen[i]=cost4(0,n,op,found,i,0);if(v<bv-1e-12){bv=v;best=i}}rem=bv}
+  // самый вероятный ход показываем отдельно, если совет заметно уступает ему в шансе
+  if(found<4&&!sure.length&&top!==best&&P[top]-P[best]>=.05)alt={i:top,rem:seen[top]??cost4(0,n,op,found,top,0)};
+  const s={n,P,best,sure,rem,exact,L,Wt,alt};if(!op)empty={m:MIX,s};return s}
 
 /* ================= ГРАФИКА ================= */
 // Шишка: ряды чешуй снизу вверх, верхние перекрывают нижние. full — цвет, иней и блик; иначе силуэт на CSS-переменных
@@ -528,7 +540,7 @@ const VT={
 const PET=[['stare','Руки! Я злодейка, а не плюшевая.'],['smug','Ещё раз — и я спрячу последнее золото.'],['sly','…Левее. То есть прекрати.'],['up','Хорошо. Но это шантаж, а не ласка.'],['sly','Мрр. Если расскажешь кому-нибудь, тебе не поверят.']];
 // ответы первого кота
 const REPLY={idle:['Не слушайте её.','Она так шутит.'],miss:['Бывает. Идём дальше.','Не обращайте внимания.'],winSlow:['Главное, что нашли!'],push:['Винки, ну опять.','Кто качает шишку?!'],quit:['Ничего, попробуем снова.']};
-let vq={},vt=0,vpet=0,vlast=performance.now(),vout=false,curP=null,curKey='';
+let vq={},vt=0,vpet=0,vlast=performance.now(),vout=false,curP=null,curKey='',curS=null,altI=-1,whyOpen=false;
 const pickV=k=>{const L=VT[k][1];let i;do i=Math.random()*L.length|0;while(L.length>1&&i===vq[k]);vq[k]=i;return L[i]};
 const poseV=(e,p)=>e.querySelectorAll('img').forEach(i=>i.classList.toggle('on',i.dataset.m===p));
 function showV(p,t){vsay.textContent=t;poseV(vbtn,p);if(quiet())return;for(const e of[vbtn,vsay]){e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop')}}
@@ -571,7 +583,7 @@ grid.innerHTML='<div></div>'+[1,2,3,4,5,6].map(x=>`<div class="lab">${x}</div>`)
 const els=[...grid.querySelectorAll('.c')],shown=new Array(N).fill(0);
 function feasible(){for(let x=0;x<M;x++){let ok=true;for(let i=0;i<N;i++)if(st[i]&&ob(all[x],i)!==st[i]-1){ok=false;break}if(ok)return true}return false}
 // сначала переворот карточки, затем расчёт — чтобы анимация не ждала
-function flip(){els.forEach((e,i)=>{const v=st[i];e.classList.toggle('op',!!v);if(v){e.classList.remove('best','sure','zero');if(shown[i]!==v)e.querySelector('.bk').outerHTML=back(v)}shown[i]=v;if(v)e.setAttribute('aria-label',`Ряд ${Math.floor(i/C)+1}, столбец ${i%C+1}: ${NAMES[v]}`)})}
+function flip(){els.forEach((e,i)=>{const v=st[i];e.classList.toggle('op',!!v);if(v){e.classList.remove('best','alt','sure','zero');if(shown[i]!==v)e.querySelector('.bk').outerHTML=back(v)}shown[i]=v;if(v)e.setAttribute('aria-label',`Ряд ${Math.floor(i/C)+1}, столбец ${i%C+1}: ${NAMES[v]}`)})}
 const cellT=i=>`ряд ${Math.floor(i/C)+1}, столбец ${i%C+1}`;
 const orL=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' или '+a[a.length-1];
 // зачем этот ход: цель, что покажет рамка, сколько вариантов отсечёт
@@ -584,8 +596,17 @@ function why(s,op){const b=s.best,p=s.P[b],q=[0,0,0,0];for(let y=0;y<s.n;y++)q[o
   let mx=-1,mi=b;s.P.forEach((v,i)=>{if(!st[i]&&v>mx){mx=v;mi=i}});
   const info=cutP>0?` В среднем результат отсечёт ${cutP}% вариантов.`:'';
   if(p>=mx-.005)return['au',near.length&&!known.length?'За золотом и информацией':'За золотом',`${op?'Шанс здесь самый высокий на поле.':'Поле ещё пустое, поэтому берём самый высокий шанс.'} ${fr}${info}`];
-  if(p>=mx*.8)return['au','За золотом и информацией',`Шанс почти самый высокий (в ${nm(mi)} ${Math.round(mx*100)}%), а партия с этим ходом в среднем короче. ${fr}${info}`];
-  return['','Больше для информации',`Самый высокий шанс не здесь, а в ${nm(mi)} (${Math.round(mx*100)}%), но с этим ходом партия в среднем короче. ${fr}${info}`]}
+  if(p>=mx*.8)return['au','За золотом и информацией',`Шанс почти самый высокий${s.alt?'':` (в ${nm(mi)} ${Math.round(mx*100)}%)`}, а ${s.alt&&s.alt.rem-s.rem<.05?'сведений о поле больше.':'партия с этим ходом в среднем короче.'} ${fr}${info}`];
+  return['','Больше для информации',`${s.alt?(s.alt.rem-s.rem<.05?'Шанс здесь ниже, зато больше сведений о поле.':'Шанс здесь ниже, зато партия в среднем короче.'):`Самый высокий шанс не здесь, а в ${nm(mi)} (${Math.round(mx*100)}%), но с этим ходом партия в среднем короче.`} ${fr}${info}`]}
+// откуда взялся процент ячейки i: простой подсчёт вариантов и поправка модели
+function whence(s,i){let c=0;for(let y=0;y<s.n;y++)c+=(s.L[y]>>>i)&1;const t=x=>x.toLocaleString('ru'),pr=Math.round(c/s.n*100),p=Math.round(s.P[i]*100);
+  const h=`${s.n===M?'На пустом поле 4 золотых могут лежать':'С вашими отметками 4 золотых могут лежать'} ${t(s.n)} ${s.n%10===1&&s.n%100!==11?'способом':'способами'}. `;
+  if(!c)return h+`Ни в одном из них золота в ${nm(i)} нет.`;
+  if(c===s.n)return h+`Во всех золото есть в ${nm(i)}.`;
+  const on=puse.checked||Wsel!==1,by=puse.checked?'прошлые партии':'соседство золота';
+  return h+`Золото в ${nm(i)} есть в ${t(c)} из них, это ${pr}%. `+(on?pr===p?`Поправка на ${by} этот шанс почти не меняет.`:`С поправкой на ${by} выходит ${p}%.`:'Прошлые партии и соседство не учитываются.')}
+function twoWays(s){const a=s.alt;if(!a)return'';const d=a.rem-s.rem,T=MODE==='turbo',card=(h,i,v)=>`<div><span>${h}</span><strong>${nm(i)}</strong>шанс ${Math.round(s.P[i]*100)}%<span>ещё ≈${fmt(v)} откр.</span></div>`;
+  return`<div class="two">${card(d<.05?'Разведка':'Короче партия',s.best,s.rem)}${card('Золото сейчас',a.i,a.rem)}</div><p>${d<.05?'По длине партии разницы почти нет, выбирайте любой.':`Со вторым ходом партия в среднем дольше на ${T?pl(Math.max(1,Math.round(d*10)),'попытку','попытки','попыток'):fmt(d)+' открытия'}.`}</p>`}
 // вес раскладов, подходящих под отметки a
 function fitWeight(a){let t=0;for(let x=0;x<M;x++){let ok=true;for(let i=0;i<N;i++)if(a[i]&&ob(all[x],i)!==a[i]-1){ok=false;break}if(ok)t+=PW[x]}return t}
 // какие исправления одной ячейки убирают противоречие; сначала те, где неверна только одна деталь
@@ -600,10 +621,10 @@ function errText(){const F=fixes(),last=log[log.length-1];bad=[...new Set(F.map(
   return h+`<p>${bad.length===1?`Дело в ячейке <b>${nm(bad[0])}</b>.`:`Ошибка может быть в ${pl(bad.length,'ячейке','ячейках','ячейках')}, они обведены красным.`} Сверьте с игрой и выберите, как было на самом деле:</p><div class="fix">${top.map(x=>`<button data-fi="${x.i}" data-fv="${x.v}"><b>${nm(x.i)}</b>: ${NAMES[x.v]}</button>`).join('')}</div>`}
 function draw(){
   clearTimeout(timer);flip();
-  const s=solve(),found=st.filter(x=>x>=3).length,op=st.filter(x=>x).length,play=found<4&&s.n>0;bestI=play?s.best:-1;curP=s.n?s.P:null;curKey=st.join('');
+  const s=solve(),found=st.filter(x=>x>=3).length,op=st.filter(x=>x).length,play=found<4&&s.n>0;bestI=play?s.best:-1;curP=s.n?s.P:null;curKey=st.join('');curS=s;altI=play&&s.alt?s.alt.i:-1;
   els.forEach((e,i)=>{if(st[i])return;const p=s.P[i],t=s.n?Math.round(p*100)+'%':'–';
-    e.classList.toggle('best',play&&i===s.best);e.classList.toggle('sure',play&&p>=1-1e-9);e.classList.toggle('zero',!!s.n&&p<1e-9&&!(play&&i===s.best));
-    e.querySelector('b').textContent=t;e.setAttribute('aria-label',`Ряд ${Math.floor(i/C)+1}, столбец ${i%C+1}: закрыта, шанс золота ${t}${play&&i===s.best?', лучший ход':''}`)});
+    e.classList.toggle('best',play&&i===s.best);e.classList.toggle('alt',i===altI);e.classList.toggle('sure',play&&p>=1-1e-9);e.classList.toggle('zero',!!s.n&&p<1e-9&&!(play&&i===s.best));
+    e.querySelector('b').textContent=t;e.setAttribute('aria-label',`Ряд ${Math.floor(i/C)+1}, столбец ${i%C+1}: закрыта, шанс золота ${t}${play&&i===s.best?', лучший ход':i===altI?', самый высокий шанс':''}`)});
   wire.querySelectorAll('g').forEach((g,k)=>g.classList.toggle('on',k<found));wire.setAttribute('aria-label',`Найдено золотых: ${found} из 4`);
   const T=MODE==='turbo';
   stat.innerHTML=`<div class="glass"><b>${op}</b>открыто${T?`, ${op*10} попыток`:''}</div><div class="glass"><b>${play&&s.rem!=null?'≈'+fmt(s.rem):'–'}</b>ещё открыть${T&&play&&s.rem!=null?`, ≈${Math.round(s.rem*10)} попыток`:''}</div><div class="glass"><b>${play?Math.round(s.P[s.best]*100)+'%':'–'}</b>шанс золота в этом ходе</div>`;
@@ -613,7 +634,7 @@ function draw(){
   else{const mv=`<b>ряд ${Math.floor(s.best/C)+1}, столбец ${s.best%C+1}</b>`;
     if(s.sure.length)m=`Золото точно в: <b>${s.sure.map(nm).join(', ')}</b>. Открывайте.`;
     else m=`Следующий ход: ${mv}. Шанс золота ${Math.round(s.P[s.best]*100)}%.`;
-    const [c,t,x]=why(s,op);m=`<p>${m}</p><p><span class="tag ${c}">${t}</span>${x}</p>`;
+    const [c,t,x]=why(s,op);m=`<p>${m}</p>${twoWays(s)}<p><span class="tag ${c}">${t}</span>${x}</p><details${whyOpen?' open':''}><summary>Откуда ${Math.round(s.P[s.best]*100)}%</summary><p class="mut how">${whence(s,s.best)}</p></details>`;
     const o=odd();if(o)m+=`<p><span class="tag er">Проверьте</span>Последний результат очень неожиданный: ${nm(log[log.length-1])}, ${NAMES[st[log[log.length-1]]]}. Такое бывало бы реже 1 раза из 50. Если вы нажали не то, отмените ход.</p>`;
     if(!op)m+='<p>Откройте ячейку в игре, затем отметьте её здесь.</p>'}
   msg.innerHTML=m;tip.classList.toggle('err',!s.n);els.forEach((e,i)=>e.classList.toggle('bad',bad.includes(i)));
@@ -666,10 +687,11 @@ document.getElementById('brush').innerHTML=BR.map(([v,t])=>`<button data-b="${v}
 function setBrush(v){brush=v;if(v<2){base=v;ls.set('gold-brush',v)}document.querySelectorAll('#brush button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.b===v));
   bnote.textContent=BR[v][2]+(v>1?` Затем выбор вернётся на «${BR[base][1]}».`:v?' Открытую ячейку можно нажать ещё раз и исправить.':'')}
 document.getElementById('brush').onclick=e=>{const b=e.target.closest('button');if(b)setBrush(+b.dataset.b)};setBrush(base);
+msg.addEventListener('toggle',e=>{whyOpen=e.target.open},true);
 msg.onclick=e=>{const b=e.target.closest('[data-fi]');if(b)move(+b.dataset.fi,+b.dataset.fv)};
-grid.addEventListener('click',e=>{const b=e.target.closest('.c');if(!b)return;cur=+b.dataset.i;if(brush&&!st[cur]){const v=brush;setBrush(base);return move(cur,v)}dt.textContent=`Ряд ${Math.floor(cur/C)+1}, столбец ${cur%C+1}`;dlg.showModal()});
+grid.addEventListener('click',e=>{const b=e.target.closest('.c');if(!b)return;cur=+b.dataset.i;if(brush&&!st[cur]){const v=brush;setBrush(base);return move(cur,v)}dt.textContent=`Ряд ${Math.floor(cur/C)+1}, столбец ${cur%C+1}`;const w=!st[cur]&&curS&&curS.n&&curKey===st.join('');dwhy.hidden=!w;dwhy.textContent=w?`Шанс золота ${Math.round(curS.P[cur]*100)}%. ${whence(curS,cur)}`:'';dlg.showModal()});
 dlg.addEventListener('click',e=>{if(e.target===dlg)return dlg.close();const b=e.target.closest('button');if(!b)return;dlg.close();if(b.dataset.s)move(cur,+b.dataset.s)});
-function move(i,v){cur=i;if(v===st[cur])return;const before=st.filter(x=>x>=3).length,was=st[cur],fresh=curP&&curKey===st.join(''),tp=fresh?curP[cur]:null,own=fresh&&cur!==bestI;
+function move(i,v){cur=i;if(v===st[cur])return;const before=st.filter(x=>x>=3).length,was=st[cur],fresh=curP&&curKey===st.join(''),tp=fresh?curP[cur]:null,own=fresh&&cur!==bestI&&cur!==altI;
   hist.push(snap());st[cur]=v;if(!v)log=log.filter(i=>i!==cur);else if(!log.includes(cur))log.push(cur);
   const ok=feasible(),win=ok&&before<4&&st.filter(x=>x>=3).length===4;sync();
   later();tease(ok,win,v,was,tp,own);
