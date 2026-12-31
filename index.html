@@ -43,6 +43,9 @@ button.go{background:var(--gold);border-color:var(--gold);color:#2b1a00;font-wei
 
 <div class="page">
 <style>
+#ny{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px 14px;align-items:center;margin-bottom:18px;padding:10px 12px 10px 108px;min-height:76px;border-radius:20px;border:1px solid rgb(251 191 36/.55);background:linear-gradient(100deg,#7d1226,#3a1430 55%,#14233f);overflow:hidden}
+#ny img{position:absolute;left:16px;top:5px;width:72px;height:auto}#ny p{grid-column:1/3;margin:0;line-height:1.4;font-size:15px}#ny b{display:block;font:800 23px/1.2 Podkova,serif;color:#ffdf8a}#nyx{width:44px;padding:0}
+@media(max-width:600px){#ny{padding:10px 12px 12px 92px}#ny img{width:70px;left:10px}#ny p{grid-column:1/-1;padding-right:44px}#nygo{grid-column:1;justify-self:start}#nyx{position:absolute;right:6px;top:6px;border:0;background:none}}
 header{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 20px;align-items:center;position:relative;margin-bottom:16px}
 #mascot{width:clamp(112px,20vw,190px);background:none!important;border:0;padding:0;border-radius:24px;grid-row:span 3;align-self:start;margin-top:-6px}
 #mascot svg{display:block;width:100%;height:auto;overflow:visible}
@@ -67,6 +70,7 @@ header>.tabs{gap:8px 26px}
 #stat div{padding:10px 14px;font-size:14px;color:var(--mut);line-height:1.25}#stat b{display:block;color:var(--ink);font:800 clamp(24px,5vw,32px)/1.1 Podkova,serif;white-space:nowrap}
 @media(max-width:600px){header{column-gap:12px}.tabs button{padding:0 11px}header>.tabs,#note{grid-column:1/-1;margin-top:8px}#mascot{grid-row:auto}#stat div{padding:10px;font-size:13px}}
 </style>
+<div id="ny" role="region" aria-label="Поздравление" hidden><img id="nycat" alt="" width="440" height="750"><p><b>С Новым 2027 годом!</b>Пусть золото находится с первых ходов, а рамки чаще будут золотыми.</p><button id="nygo" class="go">Салют</button><button id="nyx" aria-label="Закрыть поздравление">✕</button></div>
 <header>
 <button id="mascot" aria-label="Шишка: качнуть"></button>
 <div class="ht"><h1>Поиск золота</h1><p class="mut" id="mnote"></p></div>
@@ -808,6 +812,10 @@ function loadMode(m){MODE=m;let v=rd('st');st=okSt(v)?v.map(x=>x>=0&&x<=4?x|0:0)
 mSnow.onclick=()=>loadMode('snow');mTurbo.onclick=()=>loadMode('turbo');
 MERGE=ls.get('gold-merge')!=='0';pmerge.checked=MERGE;puse.checked=ls.get('gold-use')!=='0';
 size();setCalm();loadMode(ls.get('gold-mode')==='turbo'?'turbo':'snow');startCat();
+/* новогодняя плашка: видна с 31 декабря по 14 января, закрытая больше не появляется */
+{const t=Date.now();if(t>=new Date(2026,11,31)&&t<new Date(2027,0,15)&&ls.get('gold-ny27')!=='1'){nycat.src=IMG['cat-santa'];ny.hidden=false;
+  nygo.onclick=()=>{sway('joy');fireworks()};
+  nyx.onclick=()=>{ls.set('gold-ny27','1');ny.hidden=true;dispatchEvent(new Event('resize'));vPlay.focus({preventScroll:true})}}}
 for(const b of[vPlay,vStats])b.addEventListener('click',()=>{rest=null;settle(perch);play()});
 /* ================= 3D-ШИШКА =================
    Three.js грузится после страницы. Пока его нет или 3D не запустилось, видна рисованная шишка. */
